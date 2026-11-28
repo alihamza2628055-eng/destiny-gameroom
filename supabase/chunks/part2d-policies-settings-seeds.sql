@@ -1,3 +1,4 @@
+drop policy if exists "reports select reporter or admin" on public.reports;
 create policy "reports select reporter or admin" on public.reports for select to authenticated using (reporter_id = auth.uid() or public.is_admin());
 drop policy if exists "reports insert reporter" on public.reports;
 create policy "reports insert reporter" on public.reports for insert to authenticated with check (reporter_id = auth.uid());

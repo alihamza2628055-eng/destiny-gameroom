@@ -9,6 +9,7 @@ import {
   LogOut,
   Menu,
   MessageCircle,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { getBrowserSupabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -127,6 +128,8 @@ export default function Home() {
   }
 
   const loggedIn = userEmail !== null;
+  const isAdmin =
+    profile?.role === "admin" || profile?.role === "super_admin";
 
   return (
     <main className="min-h-screen">
@@ -156,9 +159,27 @@ export default function Home() {
                 {link.label}
               </Link>
             ))}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="rounded-md px-3 py-2 text-sm font-semibold text-gold transition hover:bg-gold/10"
+              >
+                Admin dashboard
+              </Link>
+            )}
           </nav>
 
           <div className="flex items-center gap-2">
+            {loggedIn && isAdmin && (
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold-dark via-gold-light to-gold-dark px-3 py-2 text-sm font-semibold text-charcoal transition hover:brightness-110"
+              >
+                <ShieldCheck size={16} />
+                <span className="hidden sm:inline">Admin dashboard</span>
+                <span className="sm:hidden">Admin</span>
+              </Link>
+            )}
             {loggedIn && (
               <Link
                 href="/notifications"
@@ -227,6 +248,15 @@ export default function Home() {
                 {link.label}
               </Link>
             ))}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                onClick={() => setMenuOpen(false)}
+                className="block rounded-md px-3 py-2.5 text-sm font-semibold text-gold transition hover:bg-gold/10"
+              >
+                Admin dashboard
+              </Link>
+            )}
           </nav>
         )}
       </header>

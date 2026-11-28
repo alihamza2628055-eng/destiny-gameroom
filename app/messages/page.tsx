@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { MessageCircle, Plus } from "lucide-react";
+import { LifeBuoy, MessageCircle, Plus } from "lucide-react";
 import { getBrowserSupabase } from "@/lib/supabase";
 import type { Conversation, Message, Profile } from "@/lib/types";
 import {
@@ -193,6 +193,67 @@ function MessagesInner() {
     router.push(`/messages/${conv.id}`);
   }
 
+  /**
+   * Message the support team, Messenger-style: opens the player's existing
+   * open support thread, or starts a new one (support conversation + ticket)
+   * and opens it in the same chat view as friend conversations.
+   */
+  async function startSupportChat() {
+    const sb = getBrowserSupabase();
+    if (!sb || !userId || starting) return;
+    setStarting("support");
+    setError("");
+    // Reuse an open support thread if the player already has one.
+    const { data: openTickets } = await sb
+      .from("support_tickets")
+      .select("conversation_id")
+      .eq("user_id", userId)
+      .in("status", ["open", "pending"])
+      .order("created_at", { ascending: false })
+      .limit(1);
+    const existingId = openTickets?.[0]?.conversation_id as string | undefined;
+    if (existingId) {
+      router.push(`/messages/${existingId}`);
+      return;
+    }
+    // 1. Support conversation.
+    const { data: conv, error: convErr } = await sb
+      .from("conversations")
+      .insert({ type: "support", title: "Support chat" })
+      .select("id")
+      .single();
+    if (convErr || !conv) {
+      setError(convErr?.message ?? "Could not start a support chat.");
+      setStarting(null);
+      return;
+    }
+    // 2. Player joins as the customer.
+    const { error: memErr } = await sb.from("conversation_members").insert({
+      conversation_id: conv.id,
+      user_id: userId,
+      role: "customer",
+    });
+    if (memErr) {
+      setError(memErr.message);
+      setStarting(null);
+      return;
+    }
+    // 3. Ticket linked to the conversation, so admins see it in Messaging.
+    const { error: ticketErr } = await sb.from("support_tickets").insert({
+      user_id: userId,
+      subject: "Support chat",
+      status: "open",
+      priority: "normal",
+      conversation_id: conv.id,
+    });
+    if (ticketErr) {
+      setError(ticketErr.message);
+      setStarting(null);
+      return;
+    }
+    router.push(`/messages/${conv.id}`);
+  }
+
   async function loadFriends() {
     const sb = getBrowserSupabase();
     if (!sb || !userId) return;
@@ -248,14 +309,23 @@ function MessagesInner() {
     <main className="mx-auto max-w-3xl px-4 py-8">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="font-display text-2xl font-bold text-cream">Messages</h1>
-        <Button
-          onClick={() => {
-            setNewOpen(true);
-            void loadFriends();
-          }}
-        >
-          <Plus size={16} /> New message
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => void startSupportChat()}
+            disabled={starting === "support"}
+          >
+            <LifeBuoy size={16} /> Message Support
+          </Button>
+          <Button
+            onClick={() => {
+              setNewOpen(true);
+              void loadFriends();
+            }}
+          >
+            <Plus size={16} /> New message
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -269,16 +339,25 @@ function MessagesInner() {
           <EmptyState
             icon={<MessageCircle size={32} />}
             title="No conversations yet"
-            text="Message a friend to start a private conversation."
+            text="Message a friend to start a private conversation, or message the support team for help."
             action={
-              <Button
-                onClick={() => {
-                  setNewOpen(true);
-                  void loadFriends();
-                }}
-              >
-                <Plus size={16} /> New message
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => void startSupportChat()}
+                  disabled={starting === "support"}
+                >
+                  <LifeBuoy size={16} /> Message Support
+                </Button>
+                <Button
+                  onClick={() => {
+                    setNewOpen(true);
+                    void loadFriends();
+                  }}
+                >
+                  <Plus size={16} /> New message
+                </Button>
+              </div>
             }
           />
         </Card>
@@ -339,6 +418,22 @@ function MessagesInner() {
       )}
 
       <Modal open={newOpen} onClose={() => setNewOpen(false)} title="New message">
+        <button
+          onClick={() => void startSupportChat()}
+          disabled={starting === "support"}
+          className="mb-4 flex w-full items-center gap-3 rounded-lg border border-gold/40 bg-gold/10 px-3 py-2.5 text-left transition hover:border-gold/60 disabled:opacity-50"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gold/20 text-gold">
+            <LifeBuoy size={18} />
+          </span>
+          <span className="flex-1">
+            <span className="block font-semibold text-cream">Support team</span>
+            <span className="block text-xs text-muted">
+              Message the admin team, just like messaging a friend.
+            </span>
+          </span>
+          {starting === "support" && <Spinner size={16} />}
+        </button>
         <Field label="Choose a friend" htmlFor="friend-filter">
           <Input
             id="friend-filter"
