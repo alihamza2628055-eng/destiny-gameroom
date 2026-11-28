@@ -1,0 +1,30 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #0a1628;
+  --color-navy-light: #0d1b2e;
+  --color-charcoal: #121417;
+  --color-panel: #171512;
+  --color-gold: #d6b35b;
+  --color-gold-light: #f5df9a;
+  --color-gold-dark: #b78a31;
+  --color-cream: #f7f4ee;
+  --color-muted: #aaa49a;
+
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: radial-gradient(ellipse at 75% 0%, #1c2a44, #0a1628 45%, #121417 100%);
+  background-attachment: fixed;
+  color: var(--color-cream);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+}
+
+button,
+a {
+  cursor: pointer;
+}
